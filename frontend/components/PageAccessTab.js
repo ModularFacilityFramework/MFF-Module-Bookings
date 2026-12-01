@@ -11,6 +11,9 @@ const hintStyle = { fontSize: '12px', color: '#856404', backgroundColor: '#fff3c
 const saveButtonStyle = { padding: '5px 10px', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', backgroundColor: '#007bff', marginTop: '12px' };
 const savedChipStyle = { display: 'inline-block', padding: '2px 6px', margin: '0 0 0 10px', borderRadius: '3px', fontSize: '11px', color: 'white', backgroundColor: '#28a745' };
 
+// For a core without coreApi.useHoldReload (it does not reload pages itself).
+function useNoHoldReload() {}
+
 function PageAccessTab({ coreApi }) {
   const { api, useAuth, useRoles } = coreApi;
   const { userData } = useAuth();
@@ -22,6 +25,12 @@ function PageAccessTab({ coreApi }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [unsaved, setUnsaved] = useState(null);
+
+  // Unsaved ticks are not in page state, so core must not reload over them.
+  // After an error this tab only shows the message, so there is nothing to keep.
+  const useHoldReload = coreApi.useHoldReload || useNoHoldReload;
+  useHoldReload(unsaved !== null && !error, 'Unsaved page access changes');
 
   // Role columns sort on whether the page is ticked for that role.
   const sortColumns = { page: (p) => p.label };
@@ -42,18 +51,22 @@ function PageAccessTab({ coreApi }) {
   function toggleRole(pageKey, role) {
     if (!canManageUsers) return;
     setSaved(false);
-    setAccess(prev => {
-      const current = prev[pageKey] || [];
-      const next = current.includes(role) ? current.filter(r => r !== role) : [...current, role];
-      return { ...prev, [pageKey]: next };
-    });
+    const current = access[pageKey] || [];
+    const next = current.includes(role) ? current.filter(r => r !== role) : [...current, role];
+    const changed = { ...access, [pageKey]: next };
+    setAccess(changed);
+    setUnsaved(changed);
   }
 
   function handleSave() {
     setSaving(true);
     setError('');
     api.put('/bookings/page-access', { access })
-      .then(() => setSaved(true))
+      .then(() => {
+        setSaved(true);
+        // Keep holding if a box was ticked while this save was in flight.
+        setUnsaved(latest => (latest === access ? null : latest));
+      })
       .catch(err => setError(err.message))
       .finally(() => setSaving(false));
   }
