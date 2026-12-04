@@ -20,7 +20,7 @@ import PageAccessTab from './PageAccessTab';
 // canManageUsers check that gates editing it in PageAccessTab.js, not
 // something the access list itself can grant/revoke.
 const TABS = [
-  { key: 'overview', label: 'Overview', component: OverviewTab }
+  { key: 'overview', label: 'Overview', component: OverviewTab, helpAnchor: 'overview-tab' }
 ];
 
 const tabBarStyle = {
@@ -47,13 +47,21 @@ const contentPanelStyle = {
 };
 
 const loadingStyle = { textAlign: 'center', padding: '20px' };
+const helpStyle = { alignSelf: 'center', marginLeft: '8px' };
 
 // For a core too old to provide coreApi.usePageState.
 function useStateFallback(key, defaultValue) {
   return useState(defaultValue);
 }
 
+// For a core without the help components.
+function NoHelpIcon() {
+  return null;
+}
+
 function Dashboard({ coreApi }) {
+  // Each tab's help page in docs/help/bookings/ is named after its key.
+  const HelpIcon = (coreApi.ui && coreApi.ui.HelpIcon) || NoHelpIcon;
   const { api, useAuth, useRoles } = coreApi;
   const { userData } = useAuth();
   const { canManageUsers, roles: userRoles } = useRoles(userData);
@@ -80,7 +88,13 @@ function Dashboard({ coreApi }) {
   if (canManageUsers) visibleTabs.push({ key: 'page-access', label: 'Page Access', component: PageAccessTab });
 
   const currentTab = visibleTabs.find(t => t.key === activeTab) || visibleTabs[0];
-  if (!currentTab) return <div style={loadingStyle}>You don't have access to any tab in this module.</div>;
+  if (!currentTab) {
+    return (
+      <div style={loadingStyle}>
+        You don't have access to any tab in this module. <HelpIcon module="bookings" page="overview" anchor="tabs" />
+      </div>
+    );
+  }
   const ActiveComponent = currentTab.component;
 
   return (
@@ -95,6 +109,9 @@ function Dashboard({ coreApi }) {
             {tab.label}
           </div>
         ))}
+        <span style={helpStyle}>
+          <HelpIcon module="bookings" page={currentTab.key} anchor={currentTab.helpAnchor} />
+        </span>
       </div>
       <div style={contentPanelStyle}>
         <ActiveComponent coreApi={coreApi} />

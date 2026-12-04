@@ -14,6 +14,14 @@ const savedChipStyle = { display: 'inline-block', padding: '2px 6px', margin: '0
 // For a core without coreApi.useHoldReload (it does not reload pages itself).
 function useNoHoldReload() {}
 
+// For a core without the help components.
+function NoHelpIcon() {
+  return null;
+}
+function NoHelpTip({ children }) {
+  return children;
+}
+
 function PageAccessTab({ coreApi }) {
   const { api } = coreApi;
   // null until the server has said whether this user may save.
@@ -39,6 +47,8 @@ function PageAccessTab({ coreApi }) {
   });
   const { useSortedRows } = coreApi;
   const { SortHeader } = coreApi.ui;
+  const HelpIcon = coreApi.ui.HelpIcon || NoHelpIcon;
+  const HelpTip = coreApi.ui.HelpTip || NoHelpTip;
   const table = useSortedRows(pages, sortColumns, { rememberAs: 'bookings.pageAccess.table' });
 
   useEffect(() => {
@@ -82,14 +92,22 @@ function PageAccessTab({ coreApi }) {
 
   return (
     <div>
-      {!canSave && <p style={hintStyle}>Read-only - you cannot change page access.</p>}
+      {!canSave && (
+        <p style={hintStyle}>
+          Read-only - you cannot change page access. <HelpIcon module="bookings" page="page-access" anchor="before-you-start" />
+        </p>
+      )}
       <div style={wrapperStyle}>
         <table style={tableStyle}>
           <thead style={theadStyle}>
             <tr>
-              <SortHeader table={table} column="page" style={thStyle}>Page</SortHeader>
+              <SortHeader table={table} column="page" label="Page" style={thStyle}>
+                <HelpTip module="bookings" tab="page-access" tipKey="page">Page</HelpTip>
+              </SortHeader>
               {roles.map(role => (
-                <SortHeader key={role} table={table} column={`role:${role}`} label={role} style={thStyle}>{role}</SortHeader>
+                <SortHeader key={role} table={table} column={`role:${role}`} label={role} style={thStyle}>
+                  <HelpTip module="bookings" tab="page-access" tipKey="role">{role}</HelpTip>
+                </SortHeader>
               ))}
             </tr>
           </thead>
@@ -109,7 +127,8 @@ function PageAccessTab({ coreApi }) {
       </div>
       {canSave && (
         <div>
-          <button style={saveButtonStyle} onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+          <button style={saveButtonStyle} onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>{' '}
+          <HelpIcon module="bookings" page="page-access" anchor="set-access" />
           {saved && <span style={savedChipStyle}>Saved</span>}
         </div>
       )}
