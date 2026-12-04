@@ -31,7 +31,13 @@ module.exports = function buildRouter(coreApi) {
     }
   });
 
-  router.put('/page-access', coreApi.authenticateToken, coreApi.checkRole(['developer', 'administrator']), async (req, res) => {
+  // One gate for saving and for asking whether saving is allowed, so the tab
+  // never offers what the server refuses.
+  const mayEdit = coreApi.checkRole(['developer', 'administrator']);
+
+  router.get('/page-access/can-save', coreApi.authenticateToken, mayEdit, (req, res) => res.json({ canSave: true }));
+
+  router.put('/page-access', coreApi.authenticateToken, mayEdit, async (req, res) => {
     const { access } = req.body;
     if (!access || typeof access !== 'object') return res.status(400).json({ error: 'access object is required' });
 
