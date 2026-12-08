@@ -5,7 +5,8 @@
 //
 // The dashboard tab and the left-menu entry are one and the same page: keep their
 // key, label, icon and component identical. The menu registration also gives the
-// page its own path.
+// page its own path. `pageKey` is the page declared in module.manifest.json: core
+// shows the entry only to users its Access page lets in.
 import Dashboard from './components/Dashboard';
 import manifest from '../module.manifest.json';
 
@@ -14,6 +15,7 @@ export function register(coreApi) {
     key: manifest.id,
     label: manifest.label,
     icon: 'Bk',
+    pageKey: 'overview',
     component: () => <Dashboard coreApi={coreApi} />
   };
 

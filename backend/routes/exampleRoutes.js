@@ -4,27 +4,18 @@
 // into an mff-core checkout. See docs/MFF-Core_module-core-api.md for the full contract.
 const express = require('express');
 
-// The same people the frontend shows the Overview tab to: facility staff, and
-// the roles ticked for it in Page Access.
-const STAFF_ROLES = ['developer', 'administrator', 'facility_manager', 'facility_staff'];
-
-async function mayOpenOverview(conn, roles) {
-  if (roles.some(role => STAFF_ROLES.includes(role))) return true;
-  const rows = await conn.query('SELECT role FROM bookings_page_access WHERE page_key = ?', ['overview']);
-  return rows.some(row => roles.includes(row.role));
-}
-
 module.exports = function buildRouter(coreApi) {
   const router = express.Router();
 
-  // GET /api/bookings/things - the caller's own rows, for users who may open Overview
-  router.get('/things', coreApi.authenticateToken, async (req, res) => {
+  // Who may open a page is decided on core's Access page only. The keys are the
+  // "pages" declared in module.manifest.json.
+  const overviewPage = coreApi.requirePage('overview');
+
+  // GET /api/bookings/things - the caller's own rows
+  router.get('/things', coreApi.authenticateToken, overviewPage, async (req, res) => {
     let conn;
     try {
       conn = await coreApi.pool.getConnection();
-      if (!(await mayOpenOverview(conn, req.user.roles || []))) {
-        return res.status(403).json({ error: 'You do not have access to this tab' });
-      }
       const rows = await conn.query(
         'SELECT id, name, owner_id, created_at FROM bookings_things WHERE owner_id = ? ORDER BY created_at DESC',
         [req.user.id]
@@ -38,8 +29,8 @@ module.exports = function buildRouter(coreApi) {
     }
   });
 
-  // POST /api/bookings/things - staff-only example (checkRole gate)
-  router.post('/things', coreApi.authenticateToken, coreApi.checkRole(['developer', 'administrator']), async (req, res) => {
+  // POST /api/bookings/things - writing is further limited within the page
+  router.post('/things', coreApi.authenticateToken, overviewPage, coreApi.checkRole(['developer', 'administrator']), async (req, res) => {
     const { name } = req.body || {};
     if (typeof name !== 'string' || !name.trim() || name.length > 255) {
       return res.status(400).json({ error: 'name is required, at most 255 characters' });

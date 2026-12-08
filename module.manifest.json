@@ -1,9 +1,15 @@
 {
   "id": "bookings",
   "label": "Bookings",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "tablePrefix": "bookings_",
   "mountPath": "/bookings",
   "backendEntry": "backend/index.js",
-  "frontendEntry": "frontend/index.js"
+  "frontendEntry": "frontend/index.js",
+  "pages": [
+    {
+      "key": "overview",
+      "label": "Overview"
+    }
+  ]
 }
