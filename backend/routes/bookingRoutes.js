@@ -1,0 +1,317 @@
+// Bookings. Who may open the page is decided on core's Access page (requirePage);
+// which equipment a person may book is decided by core's equipment groups.
+const express = require('express');
+const equipmentFor = require('../equipment');
+
+const PAGE = 'calendar';
+const NOTE_MAX = 500;
+const RANGE_MAX_DAYS = 62;
+const DEADLOCK = 1213;
+const STEP_MS = 15 * 60000;
+const ISO_MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+// Times are stored in UTC and go out with their Z.
+const COLUMNS = `id, equipment_key, equipment_name, user_id, user_name, note, project_id,
+  DATE_FORMAT(starts_at, '%Y-%m-%dT%H:%i:00Z') AS starts_at,
+  DATE_FORMAT(ends_at, '%Y-%m-%dT%H:%i:00Z') AS ends_at`;
+
+// An answer for the person, as opposed to a fault.
+class Refusal extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// A moment sent by the browser, to the minute. Returns null when it is not one.
+function parseMoment(value) {
+  if (typeof value !== 'string' || !ISO_MOMENT.test(value)) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  if (date.getUTCFullYear() < 2000 || date.getUTCFullYear() > 2100) return null;
+  date.setUTCSeconds(0, 0);
+  return date;
+}
+
+const toSql = date => date.toISOString().slice(0, 19).replace('T', ' ');
+
+// People cannot book in the past. The quarter hour now running can still be
+// booked, as the calendar counts in quarters.
+const thisQuarter = () => new Date(Math.floor(Date.now() / STEP_MS) * STEP_MS);
+
+// What someone other than a manager may do to a booking they already have.
+function checkChange(row, booking) {
+  const startsAt = new Date(row.starts_at);
+  if (new Date(row.ends_at) <= new Date()) throw new Refusal(400, 'This booking is over and can no longer be changed');
+  if (startsAt > new Date()) {
+    if (booking.startsAt < thisQuarter()) throw new Refusal(400, 'You cannot move a booking into the past');
+    return;
+  }
+  // Running: it can be ended early (or later), nothing that has passed changes.
+  if (booking.equipmentKey !== row.equipment_key || booking.startsAt.getTime() !== startsAt.getTime()) {
+    throw new Refusal(400, 'This booking has started: only its end can change');
+  }
+  if (booking.endsAt < thisQuarter()) throw new Refusal(400, 'The end cannot be in the past');
+}
+
+function positiveId(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) throw new Refusal(400, 'Not a valid id');
+  return id;
+}
+
+function readBooking(body) {
+  const { equipmentKey, start, end, note, projectId } = body || {};
+  if (typeof equipmentKey !== 'string' || !equipmentKey || equipmentKey.length > 64) {
+    throw new Refusal(400, 'Choose the equipment');
+  }
+  const startsAt = parseMoment(start);
+  const endsAt = parseMoment(end);
+  if (!startsAt || !endsAt) throw new Refusal(400, 'Give a start and an end');
+  if (endsAt <= startsAt) throw new Refusal(400, 'The end must be after the start');
+  if (note !== undefined && note !== null && (typeof note !== 'string' || note.length > NOTE_MAX)) {
+    throw new Refusal(400, `The note can be at most ${NOTE_MAX} characters`);
+  }
+  return { equipmentKey, startsAt, endsAt, note: (note || '').trim() || null, projectId: positiveId(projectId) };
+}
+
+const fullName = user => `${[user.first_name, user.last_name].filter(Boolean).join(' ')} (${user.username})`.trim();
+
+module.exports = function buildRouter(coreApi) {
+  const router = express.Router();
+  const page = coreApi.requirePage(PAGE);
+
+  // The equipment to book, or a Refusal saying why this person cannot.
+  function bookable(source, key) {
+    const item = source.equipment.find(e => e.key === key);
+    if (!item) throw new Refusal(403, 'You cannot use this equipment');
+    if (!item.bookingNeeded) throw new Refusal(400, 'No booking is needed for this equipment');
+    return item;
+  }
+
+  async function checkProject(user, projectId) {
+    const projects = coreApi.projects;
+    if (!projects || !projects.available()) throw new Refusal(400, 'Projects are not available');
+    const answer = await projects.access(user, projectId);
+    if (!answer.ok || !answer.can_write) throw new Refusal(403, 'You cannot book for this project');
+  }
+
+  async function withConnection(work) {
+    const conn = await coreApi.pool.getConnection();
+    try {
+      return await work(conn);
+    } finally {
+      conn.release();
+    }
+  }
+
+  async function inTransaction(work) {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await withConnection(async conn => {
+          await conn.beginTransaction();
+          try {
+            const result = await work(conn);
+            await conn.commit();
+            return result;
+          } catch (err) {
+            await conn.rollback().catch(() => {});
+            throw err;
+          }
+        });
+      } catch (err) {
+        if (err.errno !== DEADLOCK || attempt >= 3) throw err;
+      }
+    }
+  }
+
+  // Two bookings never overlap on the same equipment. Everyone writing a booking
+  // for one piece of equipment first takes its lock row, held until the
+  // transaction ends, so the overlap check cannot be passed by two at once.
+  async function claimTime(conn, booking, ownId) {
+    await conn.query(
+      `INSERT INTO bookings_equipment_locks (equipment_key) VALUES (?)
+       ON DUPLICATE KEY UPDATE equipment_key = VALUES(equipment_key)`,
+      [booking.equipmentKey]
+    );
+    const clashes = await conn.query(
+      `SELECT id FROM bookings_bookings
+       WHERE equipment_key = ? AND cancelled_at IS NULL AND starts_at < ? AND ends_at > ? AND id <> ?
+       LIMIT 1`,
+      [booking.equipmentKey, toSql(booking.endsAt), toSql(booking.startsAt), ownId]
+    );
+    if (clashes.length) throw new Refusal(409, 'That time overlaps another booking');
+  }
+
+  // A live booking the caller may change: their own, or any for a manager.
+  async function changeable(conn, id, user, source, lock = '') {
+    const [row] = await conn.query(
+      `SELECT ${COLUMNS} FROM bookings_bookings WHERE id = ? AND cancelled_at IS NULL ${lock}`,
+      [id]
+    );
+    if (!row) throw new Refusal(404, 'This booking no longer exists');
+    if (row.user_id !== user.id && !source.isManager) {
+      throw new Refusal(403, 'You can only change your own bookings');
+    }
+    return row;
+  }
+
+  // Rows as the browser gets them. Names follow core; the copy kept on the
+  // booking is for accounts that have since been deleted. The project is shown
+  // only to the person the booking is for and to managers.
+  async function present(rows, user, source) {
+    if (!rows.length) return [];
+    const users = new Map((await coreApi.listUsers()).map(u => [u.id, fullName(u)]));
+    const names = new Map(source.equipment.map(e => [e.key, e.name]));
+    const titles = new Map();
+    const result = [];
+    for (const row of rows) {
+      const mine = row.user_id === user.id;
+      const canChange = mine || source.isManager;
+      const projectId = canChange ? row.project_id : null;
+      if (projectId && !titles.has(projectId)) {
+        const project = coreApi.projects ? await coreApi.projects.get(user, projectId) : null;
+        titles.set(projectId, project ? [project.number, project.title].filter(Boolean).join(' ') : '');
+      }
+      // Once started, only managers can move or cancel it.
+      const canMove = source.isManager || (mine && new Date(row.starts_at) > new Date());
+      result.push({
+        id: row.id,
+        equipmentKey: row.equipment_key,
+        equipmentName: names.get(row.equipment_key) || row.equipment_name,
+        userId: row.user_id,
+        userName: users.get(row.user_id) || row.user_name,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        note: row.note || '',
+        projectId,
+        projectLabel: projectId ? titles.get(projectId) : '',
+        mine,
+        canChange: source.isManager || (mine && new Date(row.ends_at) > new Date()),
+        canMove
+      });
+    }
+    return result;
+  }
+
+  // Every route: signed in, allowed on the page, errors turned into answers.
+  function route(method, path, handler) {
+    router[method](path, coreApi.authenticateToken, page, async (req, res) => {
+      try {
+        const source = await equipmentFor(coreApi, req.user);
+        const { status = 200, body } = await handler(req, source);
+        res.status(status).json(body);
+      } catch (err) {
+        if (err instanceof Refusal) return res.status(err.status).json({ error: err.message });
+        console.error(`[bookings] ${method.toUpperCase()} ${path} failed:`, err);
+        res.status(500).json({ error: 'Something went wrong' });
+      }
+    });
+  }
+
+  route('get', '/equipment', async (req, source) => ({ body: source }));
+
+  // Everyone's bookings between two moments, on the equipment the caller may use.
+  route('get', '/bookings', async (req, source) => {
+    const from = parseMoment(req.query.from);
+    const to = parseMoment(req.query.to);
+    if (!from || !to || to <= from || to - from > RANGE_MAX_DAYS * 86400000) {
+      throw new Refusal(400, 'Give a period to show');
+    }
+    const keys = source.equipment.map(e => e.key);
+    if (!keys.length) return { body: [] };
+    const rows = await withConnection(conn => conn.query(
+      `SELECT ${COLUMNS} FROM bookings_bookings
+       WHERE cancelled_at IS NULL AND starts_at < ? AND ends_at > ?
+         AND equipment_key IN (${keys.map(() => '?').join(', ')})
+       ORDER BY bookings_bookings.starts_at`,
+      [toSql(to), toSql(from), ...keys]
+    ));
+    return { body: await present(rows, req.user, source) };
+  });
+
+  route('get', '/bookings/mine', async (req, source) => {
+    const rows = await withConnection(conn => conn.query(
+      `SELECT ${COLUMNS} FROM bookings_bookings
+       WHERE user_id = ? AND cancelled_at IS NULL
+       ORDER BY bookings_bookings.starts_at`,
+      [req.user.id]
+    ));
+    return { body: await present(rows, req.user, source) };
+  });
+
+  route('post', '/bookings', async (req, source) => {
+    const booking = readBooking(req.body);
+    const item = bookable(source, booking.equipmentKey);
+    const userId = positiveId(req.body.userId) || req.user.id;
+    if (userId !== req.user.id && !source.isManager) {
+      throw new Refusal(403, 'Only an administrator can book for someone else');
+    }
+    if (!source.isManager && booking.startsAt < thisQuarter()) {
+      throw new Refusal(400, 'You cannot book a time in the past');
+    }
+    const person = (await coreApi.listUsers()).find(u => u.id === userId);
+    if (!person || person.status === 'inactive' || person.registration_pending) {
+      throw new Refusal(400, 'That person cannot be booked for');
+    }
+    if (booking.projectId) await checkProject(req.user, booking.projectId);
+
+    const id = await inTransaction(async conn => {
+      await claimTime(conn, booking, 0);
+      const result = await conn.query(
+        `INSERT INTO bookings_bookings
+           (equipment_key, equipment_name, user_id, user_name, created_by, starts_at, ends_at, note, project_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [item.key, item.name, userId, fullName(person), req.user.id,
+          toSql(booking.startsAt), toSql(booking.endsAt), booking.note, booking.projectId]
+      );
+      return result.insertId;
+    });
+    return { status: 201, body: { id } };
+  });
+
+  // Move or edit. Who the booking is for does not change.
+  route('put', '/bookings/:id', async (req, source) => {
+    const id = positiveId(req.params.id);
+    const booking = readBooking(req.body);
+    const item = bookable(source, booking.equipmentKey);
+    const current = await withConnection(conn => changeable(conn, id, req.user, source));
+    if (booking.projectId && booking.projectId !== current.project_id) {
+      await checkProject(req.user, booking.projectId);
+    }
+
+    await inTransaction(async conn => {
+      await claimTime(conn, booking, id);
+      // Read again, locked: it may have been cancelled meanwhile.
+      const row = await changeable(conn, id, req.user, source, 'FOR UPDATE');
+      if (!source.isManager) checkChange(row, booking);
+      await conn.query(
+        `UPDATE bookings_bookings
+         SET equipment_key = ?, equipment_name = ?, starts_at = ?, ends_at = ?, note = ?, project_id = ?
+         WHERE id = ?`,
+        [item.key, item.name, toSql(booking.startsAt), toSql(booking.endsAt), booking.note, booking.projectId, id]
+      );
+    });
+    return { body: { id } };
+  });
+
+  // Cancelling keeps the row, so nothing is permanently deleted.
+  route('delete', '/bookings/:id', async (req, source) => {
+    const id = positiveId(req.params.id);
+    await withConnection(async conn => {
+      const row = await changeable(conn, id, req.user, source);
+      if (!source.isManager && new Date(row.starts_at) <= new Date()) {
+        throw new Refusal(400, 'This booking has started and can no longer be cancelled');
+      }
+      await conn.query(
+        `UPDATE bookings_bookings SET cancelled_at = UTC_TIMESTAMP(), cancelled_by = ?
+         WHERE id = ? AND cancelled_at IS NULL`,
+        [req.user.id, id]
+      );
+    });
+    return { body: { id } };
+  });
+
+  return router;
+};

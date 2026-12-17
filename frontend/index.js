@@ -15,7 +15,7 @@ export function register(coreApi) {
     key: manifest.id,
     label: manifest.label,
     icon: 'Bk',
-    pageKey: 'overview',
+    pageKey: 'calendar',
     component: () => <Dashboard coreApi={coreApi} />
   };
 

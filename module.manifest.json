@@ -1,7 +1,7 @@
 {
   "id": "bookings",
   "label": "Bookings",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "tablePrefix": "bookings_",
   "mountPath": "/bookings",
   "backendEntry": "backend/index.js",
@@ -9,8 +9,9 @@
   "accessLevels": true,
   "pages": [
     {
-      "key": "overview",
-      "label": "Overview"
+      "key": "calendar",
+      "label": "Calendar",
+      "openByDefault": true
     }
   ]
 }
