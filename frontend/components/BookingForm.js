@@ -3,16 +3,10 @@
 import React, { useState } from 'react';
 import styles from '../styles/Bookings.module.css';
 
-// For a core with no project status (there is then no project to pick).
-function useNoProjects() {
-  return { available: false };
-}
-
 function BookingForm({ coreApi, draft, equipment, isManager, saving, error, onChange, onSave, onCancelBooking, onClose }) {
   const { ui } = coreApi;
   const { DateTimeInput, ProjectPicker, UserPicker, HelpTip, HelpIcon } = ui;
-  const useProjectStatus = coreApi.useProjectStatus || useNoProjects;
-  const projects = useProjectStatus();
+  const projects = coreApi.useProjectStatus();
   // Text in a date box that is not a date must not be saved as nothing.
   const [bad, setBad] = useState({});
 

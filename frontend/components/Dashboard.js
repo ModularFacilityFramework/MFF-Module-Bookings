@@ -48,8 +48,7 @@ function Dashboard({ coreApi }) {
       start: dates.toIsoDateTime(new Date(booking.startsAt)),
       end: dates.toIsoDateTime(new Date(booking.endsAt)),
       note: booking.note,
-      projectId: booking.projectId,
-      userId: booking.userId
+      projectId: booking.projectId
     });
   }
 

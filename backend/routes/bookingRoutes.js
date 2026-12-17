@@ -180,7 +180,6 @@ module.exports = function buildRouter(coreApi) {
         id: row.id,
         equipmentKey: row.equipment_key,
         equipmentName: names.get(row.equipment_key) || row.equipment_name,
-        userId: row.user_id,
         userName: users.get(row.user_id) || row.user_name,
         startsAt: row.starts_at,
         endsAt: row.ends_at,
