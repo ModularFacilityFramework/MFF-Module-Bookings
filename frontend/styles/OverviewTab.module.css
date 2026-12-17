@@ -1,0 +1,13 @@
+/* Colours are core's theme variables (no hex). No outer padding: core pads the page. */
+.container {
+}
+
+.loading,
+.empty {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.error {
+  color: var(--danger);
+}

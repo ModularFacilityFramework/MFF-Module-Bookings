@@ -4,12 +4,12 @@
 const express = require('express');
 const manifest = require('../module.manifest.json');
 const createModulePool = require('./config/database');
-const buildBookingRouter = require('./routes/bookingRoutes');
+const buildExampleRouter = require('./routes/exampleRoutes');
 
 module.exports = function register(coreApi) {
   const moduleApi = { ...coreApi, pool: createModulePool(coreApi) };
   const router = express.Router();
-  router.use(buildBookingRouter(moduleApi));
+  router.use(buildExampleRouter(moduleApi));
   return {
     router,
     moduleId: manifest.id,

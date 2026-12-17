@@ -1,35 +1,20 @@
 -- This module's own tables. No migrations, ever - this file is the single
 -- source of truth for this module's schema, edited directly (same rule as
 -- mff-core's own App_backend/install/schema.sql). Every table MUST be
--- prefixed with module.manifest.json's tablePrefix ("bookings_").
+-- prefixed with module.manifest.json's tablePrefix ("bookings_" -
+-- rename both together if you rename the module).
 --
--- Imported by mff-core into this module's own database (mff_module_bookings) at
--- Install/Update time. People and equipment live in core's database, so there
--- are no foreign keys to them.
+-- Imported by mff-core's own moduleDatabaseProvisioner.js, against this
+-- module's own dedicated database (mff_module_<id>) created for it at
+-- Install/Update time - see docs/coreApi.md's database section.
 
--- A booking of one piece of equipment. Times are UTC. The two names are kept for
--- history: an account or a piece of equipment may later be deleted. A cancelled
--- booking keeps its row.
-CREATE TABLE IF NOT EXISTS bookings_bookings (
+CREATE TABLE IF NOT EXISTS bookings_things (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  equipment_key VARCHAR(64) NOT NULL,
-  equipment_name VARCHAR(255) NOT NULL,
-  user_id BIGINT NOT NULL,
-  user_name VARCHAR(255) NOT NULL,
-  created_by BIGINT NOT NULL,
-  starts_at DATETIME NOT NULL,
-  ends_at DATETIME NOT NULL,
-  note VARCHAR(500) NULL,
-  project_id BIGINT NULL,
+  name VARCHAR(255) NOT NULL,
+  owner_id BIGINT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  cancelled_at DATETIME NULL,
-  cancelled_by BIGINT NULL,
-  KEY idx_equipment_time (equipment_key, starts_at),
-  KEY idx_user_time (user_id, starts_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- One row per piece of equipment ever booked, locked while a booking is written
--- so that two bookings can never overlap.
-CREATE TABLE IF NOT EXISTS bookings_equipment_locks (
-  equipment_key VARCHAR(64) NOT NULL PRIMARY KEY
+  KEY idx_owner_id (owner_id)
+  -- No FK to setup_users(id) here on purpose: this file is imported into this
+  -- module's own dedicated database (see above), which has no setup_users
+  -- table at all - that table lives in core's own database.
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
