@@ -15,7 +15,7 @@ const TABS = [
 
 function Dashboard({ coreApi }) {
   const { api, usePageState, useModuleAccess, naturalCompare, dates } = coreApi;
-  const { ProjectTabs } = coreApi.ui;
+  const { ProjectTabs, Tabs } = coreApi.ui;
   const access = useModuleAccess('bookings');
   const canWrite = access.canWrite('calendar');
   const [tab, setTab] = usePageState('bookings.calendar.tab', 'week', TABS.map(t => t.key));
@@ -137,13 +137,7 @@ function Dashboard({ coreApi }) {
   return (
     <ProjectTabs rememberAs="bookings.main" moduleId="bookings" onChange={(id, selection) => setPicked(selection)}>
     <div>
-      <div className="mff-tabs mff-subtabs" role="tablist">
-        {TABS.map(t => (
-          <button key={t.key} type="button" role="tab" className="mff-tab" aria-selected={t.key === tab} onClick={() => setTab(t.key)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs subtabs tabs={TABS} value={tab} onChange={setTab} label="Bookings" />
       {tab === 'my-bookings' && picked && picked.available && (
         <label className="mff-field">
           <input type="checkbox" checked={allProjects} onChange={event => setAllProjects(event.target.checked)} /> All my projects
