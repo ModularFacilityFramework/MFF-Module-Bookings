@@ -117,6 +117,27 @@ module.exports = function buildRouter(coreApi) {
     if (!projects.available()) throw new Refusal(400, 'Projects are not available');
     const answer = await projects.access(user, projectId);
     if (!answer.ok || !answer.can_write) throw new Refusal(403, 'You cannot book for this project');
+    const project = answer.project;
+    if (project && (project.archived || project.is_template)) {
+      throw new Refusal(400, 'This project cannot take new bookings. Choose another project');
+    }
+  }
+
+  // The projects this person may book for: the ones they can write to (every
+  // project for an administrator or developer), as core's projects module says.
+  async function writableProjects(user, isManager) {
+    const scopes = isManager ? ['all'] : ['mine', 'shared'];
+    const lists = await Promise.all(scopes.map(scope => coreApi.projects.list(user, { scope })));
+    const found = new Map();
+    for (const project of lists.flat()) {
+      if (project.can_write && !project.archived && !project.is_template) {
+        found.set(project.id, {
+          id: project.id,
+          label: [project.is_personal ? '' : project.number, project.title].filter(Boolean).join(' ')
+        });
+      }
+    }
+    return [...found.values()];
   }
 
   async function withConnection(work) {
@@ -238,7 +259,9 @@ module.exports = function buildRouter(coreApi) {
       const projectId = canChange ? row.project_id : null;
       if (projectId && !titles.has(projectId)) {
         const project = await coreApi.projects.get(user, projectId);
-        titles.set(projectId, project ? [project.number, project.title].filter(Boolean).join(' ') : '');
+        titles.set(projectId, project
+          ? [project.is_personal ? '' : project.number, project.title].filter(Boolean).join(' ')
+          : 'A project you cannot open');
       }
       // Once started, only managers can move or cancel it.
       const canMove = source.isManager || (mine && new Date(row.starts_at) > new Date());
@@ -252,7 +275,7 @@ module.exports = function buildRouter(coreApi) {
         endsAt: row.ends_at,
         note: row.note || '',
         projectId,
-        projectLabel: projectId ? titles.get(projectId) : '',
+        projectLabel: !canChange ? '' : projectId ? titles.get(projectId) : 'No project',
         clash: canChange && reasons.length ? `Equipment unavailable: ${reasons.join(', ')}` : '',
         mine,
         canChange: source.isManager || (mine && new Date(row.ends_at) > new Date()),
@@ -278,6 +301,8 @@ module.exports = function buildRouter(coreApi) {
   }
 
   route('get', '/equipment', async (req, source) => ({ body: source }));
+
+  route('get', '/projects', async (req, source) => ({ body: await writableProjects(req.user, source.isManager) }));
 
   // Everyone's bookings between two moments, on the equipment the caller may use.
   route('get', '/bookings', async (req, source) => {
@@ -322,7 +347,8 @@ module.exports = function buildRouter(coreApi) {
     if (!person || person.status === 'inactive' || person.registration_pending) {
       throw new Refusal(400, 'That person cannot be booked for');
     }
-    if (booking.projectId) await checkProject(req.user, booking.projectId);
+    if (!booking.projectId) throw new Refusal(400, 'Choose a project for this booking');
+    await checkProject(req.user, booking.projectId);
 
     const id = await inTransaction(async conn => {
       await claimTime(conn, booking, 0);
@@ -344,6 +370,8 @@ module.exports = function buildRouter(coreApi) {
     const booking = readBooking(req.body);
     const item = bookable(source, booking.equipmentKey);
     const current = await withConnection(conn => changeable(conn, id, req.user, source));
+    // A booking made before projects were required may stay without one.
+    if (!booking.projectId && current.project_id) throw new Refusal(400, 'Choose a project for this booking');
     if (booking.projectId && booking.projectId !== current.project_id) {
       await checkProject(req.user, booking.projectId);
     }

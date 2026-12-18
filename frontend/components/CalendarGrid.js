@@ -157,7 +157,7 @@ function CalendarGrid({ coreApi, columns, bookings, canWrite, onCreate, onMove, 
                     key={booking.id}
                     className={`${booking.mine ? styles.mine : styles.booked} ${booking.clash ? styles.clashing : ''}`}
                     style={place}
-                    title={[booking.userName, when, booking.note, booking.clash].filter(Boolean).join('\n')}
+                    title={[booking.userName, booking.projectLabel, when, booking.note, booking.clash].filter(Boolean).join('\n')}
                     role={booking.canChange ? 'button' : undefined}
                     tabIndex={booking.canChange ? 0 : undefined}
                     onPointerDown={event => startMove(event, column, booking)}
@@ -166,6 +166,7 @@ function CalendarGrid({ coreApi, columns, bookings, canWrite, onCreate, onMove, 
                   >
                     <strong>{booking.userName}</strong>
                     {booking.clash && <div><strong>{booking.clash}</strong></div>}
+                    {booking.projectLabel && <div>{booking.projectLabel}</div>}
                     {booking.note && <div>{booking.note}</div>}
                   </div>
                 );

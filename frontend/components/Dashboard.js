@@ -19,7 +19,10 @@ function Dashboard({ coreApi }) {
   const canWrite = access.canWrite('calendar');
   const [tab, setTab] = usePageState('bookings.calendar.tab', 'week', TABS.map(t => t.key));
   const [draft, setDraft] = usePageState('bookings.form', null);
+  // The projects this person may book for, and the one used last.
+  const [lastProject, setLastProject] = usePageState('bookings.lastProject', null);
   const [source, setSource] = useState(null);
+  const [projects, setProjects] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
@@ -27,15 +30,21 @@ function Dashboard({ coreApi }) {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    api.get('/bookings/equipment')
-      .then(res => setSource(res.data))
+    Promise.all([api.get('/bookings/equipment'), api.get('/bookings/projects')])
+      .then(([equipmentRes, projectsRes]) => { setSource(equipmentRes.data); setProjects(projectsRes.data); })
       .catch(err => setLoadError(errorText(err)));
   }, [api]);
 
   if (loadError) return <p className="mff-error">{loadError}</p>;
-  if (!source) return <p className="mff-loading">Loading...</p>;
+  if (!source || !projects) return <p className="mff-loading">Loading...</p>;
 
   const equipment = [...source.equipment].sort((a, b) => naturalCompare(a.name, b.name));
+
+  // With one project it is that one; otherwise the one used last, if still allowed.
+  function defaultProject() {
+    if (projects.length === 1) return projects[0].id;
+    return projects.some(p => p.id === lastProject) ? lastProject : null;
+  }
 
   function open(booking) {
     setFormError('');
@@ -47,7 +56,8 @@ function Dashboard({ coreApi }) {
       start: dates.toIsoDateTime(new Date(booking.startsAt)),
       end: dates.toIsoDateTime(new Date(booking.endsAt)),
       note: booking.note,
-      projectId: booking.projectId
+      projectId: booking.projectId || defaultProject(),
+      projectLabel: booking.projectLabel
     });
   }
 
@@ -58,7 +68,7 @@ function Dashboard({ coreApi }) {
       start: dates.toIsoDateTime(start),
       end: dates.toIsoDateTime(end),
       note: '',
-      projectId: null,
+      projectId: defaultProject(),
       userId: null
     });
   }
@@ -85,7 +95,7 @@ function Dashboard({ coreApi }) {
       userId: draft.userId
     };
     const request = draft.id ? api.put(`/bookings/bookings/${draft.id}`, body) : api.post('/bookings/bookings', body);
-    send(request, () => setDraft(null), setFormError);
+    send(request, () => { setLastProject(draft.projectId); setDraft(null); }, setFormError);
   }
 
   function move(booking, equipmentKey, start, end) {
@@ -128,6 +138,7 @@ function Dashboard({ coreApi }) {
           coreApi={coreApi}
           draft={draft}
           equipment={equipment}
+          projects={projects}
           isManager={source.isManager}
           saving={saving}
           error={formError}
