@@ -6,7 +6,6 @@ import BookingForm from './BookingForm';
 import CalendarView from './CalendarView';
 import MyBookings from './MyBookings';
 import { errorText } from '../calendar';
-import styles from '../styles/Bookings.module.css';
 
 const TABS = [
   { key: 'week', label: 'Week' },
@@ -33,8 +32,8 @@ function Dashboard({ coreApi }) {
       .catch(err => setLoadError(errorText(err)));
   }, [api]);
 
-  if (loadError) return <p className={styles.error}>{loadError}</p>;
-  if (!source) return <p className={styles.empty}>Loading...</p>;
+  if (loadError) return <p className="mff-error">{loadError}</p>;
+  if (!source) return <p className="mff-loading">Loading...</p>;
 
   const equipment = [...source.equipment].sort((a, b) => naturalCompare(a.name, b.name));
 
@@ -116,14 +115,14 @@ function Dashboard({ coreApi }) {
 
   return (
     <div>
-      <div className={styles.tabs}>
+      <div className="mff-tabs mff-subtabs" role="tablist">
         {TABS.map(t => (
-          <button key={t.key} type="button" className={t.key === tab ? styles.activeTab : styles.tab} onClick={() => setTab(t.key)}>
+          <button key={t.key} type="button" role="tab" className="mff-tab" aria-selected={t.key === tab} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}
       </div>
-      {notice && <p className={styles.error}>{notice}</p>}
+      {notice && <p className="mff-error">{notice}</p>}
       {showForm && (
         <BookingForm
           coreApi={coreApi}
@@ -147,7 +146,7 @@ function Dashboard({ coreApi }) {
           onCancelBooking={booking => cancelBooking(booking.id, setNotice)}
         />
       )}
-      {tab !== 'my-bookings' && (empty ? <p className={styles.empty}>{empty}</p> : (
+      {tab !== 'my-bookings' && (empty ? <p className="mff-empty">{empty}</p> : (
         <CalendarView
           coreApi={coreApi}
           mode={tab}

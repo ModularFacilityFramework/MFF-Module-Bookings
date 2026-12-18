@@ -1,7 +1,6 @@
 // Making or changing one booking. `draft` is kept in page state by Dashboard.js,
 // so a half-filled form survives leaving the page.
 import React, { useState } from 'react';
-import styles from '../styles/Bookings.module.css';
 
 function BookingForm({ coreApi, draft, equipment, isManager, saving, error, onChange, onSave, onCancelBooking, onClose }) {
   const { ui } = coreApi;
@@ -22,43 +21,43 @@ function BookingForm({ coreApi, draft, equipment, isManager, saving, error, onCh
   const ready = draft.equipmentKey && draft.start && draft.end && !bad.start && !bad.end;
 
   return (
-    <form className={styles.form} onSubmit={event => { event.preventDefault(); if (ready) onSave(); }}>
-      <label>
-        Equipment
-        <select value={draft.equipmentKey} disabled={started} onChange={event => set({ equipmentKey: event.target.value })}>
+    <form className="mff-box mff-form-grid" onSubmit={event => { event.preventDefault(); if (ready) onSave(); }}>
+      <label className="mff-field">
+        <span className="mff-label">Equipment</span>
+        <select className="mff-input" value={draft.equipmentKey} disabled={started} onChange={event => set({ equipmentKey: event.target.value })}>
           {bookable.map(item => <option key={item.key} value={item.key}>{item.name}</option>)}
         </select>
       </label>
-      <label>
-        Start
+      <label className="mff-field">
+        <span className="mff-label">Start</span>
         <DateTimeInput value={draft.start} disabled={started} onChange={setDate('start')} />
       </label>
-      <label>
-        End
+      <label className="mff-field">
+        <span className="mff-label">End</span>
         <DateTimeInput value={draft.end} onChange={setDate('end')} />
       </label>
-      <label>
-        <HelpTip module="bookings" tab="calendar" tipKey="note">Note (optional)</HelpTip>
-        <input type="text" maxLength={500} value={draft.note} onChange={event => set({ note: event.target.value })} />
+      <label className="mff-field">
+        <span className="mff-label"><HelpTip module="bookings" tab="calendar" tipKey="note">Note (optional)</HelpTip></span>
+        <input className="mff-input" type="text" maxLength={500} value={draft.note} onChange={event => set({ note: event.target.value })} />
       </label>
       {projects.available && (
-        <div>
-          <HelpTip module="bookings" tab="calendar" tipKey="project">Project (optional)</HelpTip>
+        <div className="mff-field">
+          <span className="mff-label"><HelpTip module="bookings" tab="calendar" tipKey="project">Project (optional)</HelpTip></span>
           <ProjectPicker mode="single" requireWrite value={draft.projectId} onChange={id => set({ projectId: id || null })} />
         </div>
       )}
       {isManager && !draft.id && (
-        <div>
-          <HelpTip module="bookings" tab="calendar" tipKey="booked_for">Booked for (empty: yourself)</HelpTip>
+        <div className="mff-field">
+          <span className="mff-label"><HelpTip module="bookings" tab="calendar" tipKey="booked_for">Booked for (empty: yourself)</HelpTip></span>
           <UserPicker mode="single" includeNoLogin value={draft.userId} onChange={id => set({ userId: id || null })} />
         </div>
       )}
       {draft.id && draft.userName && <p>Booked for {draft.userName}</p>}
-      {error && <p className={styles.error}>{error}</p>}
-      <div className={styles.actions}>
-        <button type="submit" disabled={!ready || saving}>{draft.id ? 'Save' : 'Book'}</button>
-        {draft.id && !started && <button type="button" onClick={onCancelBooking} disabled={saving}>Cancel booking</button>}
-        <button type="button" onClick={onClose}>Close</button>
+      {error && <p className="mff-error">{error}</p>}
+      <div className="mff-actions">
+        <button type="submit" className="mff-btn mff-btn-primary" disabled={!ready || saving}>{draft.id ? 'Save' : 'Book'}</button>
+        {draft.id && !started && <button type="button" className="mff-btn mff-btn-danger" onClick={onCancelBooking} disabled={saving}>Cancel booking</button>}
+        <button type="button" className="mff-btn" onClick={onClose}>Close</button>
         <HelpIcon module="bookings" page="calendar" anchor="book" />
       </div>
     </form>

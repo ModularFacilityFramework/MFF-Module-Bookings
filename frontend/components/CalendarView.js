@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import CalendarGrid from './CalendarGrid';
 import { addDays, errorText, parseDay, startOfWeek } from '../calendar';
-import styles from '../styles/Bookings.module.css';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -48,20 +47,20 @@ function CalendarView({ coreApi, mode, equipment, version, canWrite, onCreate, o
 
   return (
     <div>
-      <div className={styles.toolbar}>
+      <div className="mff-toolbar">
         {week && (
-          <select value={chosen.key} onChange={event => setSavedKey(event.target.value)} aria-label="Equipment">
+          <select className="mff-input" value={chosen.key} onChange={event => setSavedKey(event.target.value)} aria-label="Equipment">
             {equipment.map(item => <option key={item.key} value={item.key}>{item.name}</option>)}
           </select>
         )}
-        <button type="button" onClick={() => show(addDays(day, -length))}>Previous</button>
-        <button type="button" onClick={() => setSavedDay('')}>Today</button>
-        <button type="button" onClick={() => show(addDays(day, length))}>Next</button>
+        <button type="button" className="mff-btn" onClick={() => show(addDays(day, -length))}>Previous</button>
+        <button type="button" className="mff-btn" onClick={() => setSavedDay('')}>Today</button>
+        <button type="button" className="mff-btn" onClick={() => show(addDays(day, length))}>Next</button>
         <DateInput value={dates.toIsoDate(day)} onChange={value => { if (value) setSavedDay(value); }} aria-label="Go to date" />
         <span>{period}</span>
         <HelpIcon module="bookings" page={mode} />
       </div>
-      {error && <p className={styles.error}>{error}</p>}
+      {error && <p className="mff-error">{error}</p>}
       <CalendarGrid
         key={mode}
         coreApi={coreApi}

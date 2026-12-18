@@ -1,7 +1,6 @@
 // The person's own bookings, coming and past.
 import React, { useEffect, useState } from 'react';
 import { bookingColumns, comingAndPast, errorText } from '../calendar';
-import styles from '../styles/Bookings.module.css';
 
 const HEADINGS = [
   ['equipment', 'Equipment'],
@@ -16,7 +15,8 @@ function BookingTable({ coreApi, table, actions }) {
   const { SortHeader } = coreApi.ui;
 
   return (
-    <table className={styles.table}>
+    <div className="mff-table-wrap">
+      <table className="mff-table">
       <thead>
         <tr>
           {HEADINGS.map(([column, label]) => (
@@ -37,7 +37,8 @@ function BookingTable({ coreApi, table, actions }) {
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+    </div>
   );
 }
 
@@ -59,26 +60,26 @@ function MyBookings({ coreApi, version, canWrite, onOpen, onCancelBooking }) {
   const pastTable = useSortedRows(past, bookingColumns,
     { rememberAs: 'bookings.mine.past', defaultSort: { column: 'start', direction: 'desc' } });
 
-  if (error) return <p className={styles.error}>{error}</p>;
-  if (bookings === null) return <p className={styles.empty}>Loading...</p>;
+  if (error) return <p className="mff-error">{error}</p>;
+  if (bookings === null) return <p className="mff-loading">Loading...</p>;
 
   return (
     <div>
-      <h3 className={styles.heading}>Coming <HelpIcon module="bookings" page="my-bookings" /></h3>
-      {coming.length === 0 ? <p className={styles.empty}>No coming bookings.</p> : (
+      <h3>Coming <HelpIcon module="bookings" page="my-bookings" /></h3>
+      {coming.length === 0 ? <p className="mff-empty">No coming bookings.</p> : (
         <BookingTable
           coreApi={coreApi}
           table={comingTable}
           actions={canWrite ? booking => (
-            <span className={styles.actions}>
-              <button type="button" onClick={() => onOpen(booking)}>Change</button>
-              {booking.canMove && <button type="button" onClick={() => onCancelBooking(booking)}>Cancel booking</button>}
+            <span className="mff-toolbar">
+              <button type="button" className="mff-btn mff-btn-small" onClick={() => onOpen(booking)}>Change</button>
+              {booking.canMove && <button type="button" className="mff-btn mff-btn-small mff-btn-danger" onClick={() => onCancelBooking(booking)}>Cancel booking</button>}
             </span>
           ) : null}
         />
       )}
-      <h3 className={styles.heading}>Past</h3>
-      {past.length === 0 ? <p className={styles.empty}>No past bookings.</p> : <BookingTable coreApi={coreApi} table={pastTable} />}
+      <h3>Past</h3>
+      {past.length === 0 ? <p className="mff-empty">No past bookings.</p> : <BookingTable coreApi={coreApi} table={pastTable} />}
     </div>
   );
 }
