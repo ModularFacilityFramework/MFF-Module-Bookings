@@ -188,6 +188,17 @@ module.exports = function buildRouter(coreApi) {
     return row;
   }
 
+  // The running and coming unavailable periods of some equipment.
+  async function unavailablePeriods(keys) {
+    if (!keys.length) return [];
+    return withConnection(conn => conn.query(
+      `SELECT ${COLUMNS} FROM bookings_bookings
+       WHERE kind = 'unavailable' AND cancelled_at IS NULL AND ends_at > UTC_TIMESTAMP()
+         AND equipment_key IN (${[...new Set(keys)].map(() => '?').join(', ')})`,
+      [...new Set(keys)]
+    ));
+  }
+
   // Rows as the browser gets them. Names follow core; the copy kept on the
   // booking is for accounts that have since been deleted. The project is shown
   // only to the person the booking is for and to managers.
@@ -196,6 +207,7 @@ module.exports = function buildRouter(coreApi) {
     const users = new Map((await coreApi.listUsers()).map(u => [u.id, fullName(u)]));
     const names = new Map(source.equipment.map(e => [e.key, e.name]));
     const titles = new Map();
+    const periods = await unavailablePeriods(rows.filter(row => row.kind === 'booking').map(row => row.equipment_key));
     const result = [];
     for (const row of rows) {
       if (row.kind === 'unavailable') {
@@ -219,6 +231,10 @@ module.exports = function buildRouter(coreApi) {
       }
       const mine = row.user_id === user.id;
       const canChange = mine || source.isManager;
+      const reasons = [...new Set(periods
+        .filter(p => p.equipment_key === row.equipment_key
+          && new Date(p.starts_at) < new Date(row.ends_at) && new Date(p.ends_at) > new Date(row.starts_at))
+        .map(p => p.reason))];
       const projectId = canChange ? row.project_id : null;
       if (projectId && !titles.has(projectId)) {
         const project = await coreApi.projects.get(user, projectId);
@@ -237,6 +253,7 @@ module.exports = function buildRouter(coreApi) {
         note: row.note || '',
         projectId,
         projectLabel: projectId ? titles.get(projectId) : '',
+        clash: canChange && reasons.length ? `Equipment unavailable: ${reasons.join(', ')}` : '',
         mine,
         canChange: source.isManager || (mine && new Date(row.ends_at) > new Date()),
         canMove
@@ -261,22 +278,6 @@ module.exports = function buildRouter(coreApi) {
   }
 
   route('get', '/equipment', async (req, source) => ({ body: source }));
-
-  // Coming and running bookings that an unavailable period now covers, for staff.
-  route('get', '/bookings/affected', async (req, source) => {
-    if (!source.isManager) throw new Refusal(403, 'Only administrators and developers can see this');
-    const rows = await withConnection(conn => conn.query(
-      `SELECT ${COLUMNS} FROM bookings_bookings
-       WHERE kind = 'booking' AND cancelled_at IS NULL AND ends_at > UTC_TIMESTAMP()
-         AND EXISTS (
-           SELECT 1 FROM bookings_bookings p
-           WHERE p.kind = 'unavailable' AND p.cancelled_at IS NULL
-             AND p.equipment_key = bookings_bookings.equipment_key
-             AND p.starts_at < bookings_bookings.ends_at AND p.ends_at > bookings_bookings.starts_at)
-       ORDER BY bookings_bookings.starts_at`
-    ));
-    return { body: await present(rows, req.user, source) };
-  });
 
   // Everyone's bookings between two moments, on the equipment the caller may use.
   route('get', '/bookings', async (req, source) => {

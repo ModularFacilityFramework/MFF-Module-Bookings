@@ -23,6 +23,7 @@
 .booked { background: var(--surface-hover); border: 1px solid var(--line); color: var(--ink); }
 .mine { background: var(--brand); border: 1px solid var(--brand); color: var(--on-chrome); }
 .booked[role='button'], .mine { cursor: pointer; }
+.clashing { outline: 2px solid var(--danger); }
 .ghost { border: 2px dashed var(--brand); pointer-events: none; }
 
 /* Equipment that needs no booking; the label sits where the grid opens (07:00). */
