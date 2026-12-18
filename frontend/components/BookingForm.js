@@ -13,7 +13,7 @@ function BookingForm({ coreApi, draft, equipment, isManager, saving, error, onCh
   const bookable = equipment.filter(item => item.bookingNeeded);
   const set = changes => onChange({ ...draft, ...changes });
   const setDate = field => (value, info) => {
-    setBad(current => ({ ...current, [field]: value === '' && Boolean(info && info.text.trim()) }));
+    setBad(current => ({ ...current, [field]: value === '' && Boolean(info.text.trim()) }));
     set({ [field]: value });
   };
   // A booking already started keeps its equipment and start; only managers can

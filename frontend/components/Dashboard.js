@@ -19,7 +19,7 @@ const TABS = [
 function Dashboard({ coreApi }) {
   const { api, usePageState, useModuleAccess, naturalCompare, dates } = coreApi;
   const access = useModuleAccess('bookings');
-  const canWrite = access.canWrite ? access.canWrite('calendar') : true;
+  const canWrite = access.canWrite('calendar');
   const [tab, setTab] = usePageState('bookings.calendar.tab', 'week', TABS.map(t => t.key));
   const [draft, setDraft] = usePageState('bookings.form', null);
   const [source, setSource] = useState(null);
@@ -114,9 +114,7 @@ function Dashboard({ coreApi }) {
     }, onRefused);
   }
 
-  let empty = '';
-  if (!source.available) empty = 'Booking is not available yet: this version of MFF has no equipment groups.';
-  else if (!equipment.length) empty = 'You are not in any equipment group yet. Ask facility staff to add you to one.';
+  const empty = equipment.length ? '' : 'You are not in any equipment group yet. Ask facility staff to add you to one.';
 
   // A saved form is dropped from view once its equipment can no longer be booked.
   const showForm = draft && canWrite && equipment.some(e => e.key === draft.equipmentKey && e.bookingNeeded);

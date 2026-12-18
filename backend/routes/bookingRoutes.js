@@ -114,7 +114,7 @@ module.exports = function buildRouter(coreApi) {
 
   async function checkProject(user, projectId) {
     const projects = coreApi.projects;
-    if (!projects || !projects.available()) throw new Refusal(400, 'Projects are not available');
+    if (!projects.available()) throw new Refusal(400, 'Projects are not available');
     const answer = await projects.access(user, projectId);
     if (!answer.ok || !answer.can_write) throw new Refusal(403, 'You cannot book for this project');
   }
@@ -221,7 +221,7 @@ module.exports = function buildRouter(coreApi) {
       const canChange = mine || source.isManager;
       const projectId = canChange ? row.project_id : null;
       if (projectId && !titles.has(projectId)) {
-        const project = coreApi.projects ? await coreApi.projects.get(user, projectId) : null;
+        const project = await coreApi.projects.get(user, projectId);
         titles.set(projectId, project ? [project.number, project.title].filter(Boolean).join(' ') : '');
       }
       // Once started, only managers can move or cancel it.
@@ -383,9 +383,11 @@ module.exports = function buildRouter(coreApi) {
   // Lab has already checked that the person may change equipment, and reaches
   // these routes through coreApi.callModule (req.delegatedFrom). Anyone else
   // must be an administrator or developer.
-  const administrators = coreApi.checkRole(['administrator', 'developer']);
-  const fromLabOrAdministrator = (req, res, next) =>
-    (req.delegatedFrom === 'lab' ? next() : administrators(req, res, next));
+  const fromLabOrAdministrator = (req, res, next) => (
+    req.delegatedFrom === 'lab' || coreApi.isAdministrator(req.user)
+      ? next()
+      : res.status(403).json({ error: 'You are not allowed to do this' })
+  );
 
   function external(method, path, handler) {
     router[method](path, coreApi.authenticateToken, fromLabOrAdministrator, async (req, res) => {
@@ -402,13 +404,11 @@ module.exports = function buildRouter(coreApi) {
 
   // The name core knows the equipment by, else the one Lab sent.
   async function equipmentName(key, given) {
-    if (coreApi.equipment) {
-      try {
-        const group = (await coreApi.equipment.groups()).find(g => g.key === key);
-        if (group && (group.equipmentName || group.name)) return group.equipmentName || group.name;
-      } catch (err) {
-        console.error('[bookings] equipment groups unavailable:', err.message);
-      }
+    try {
+      const group = (await coreApi.equipment.groups()).find(g => g.key === key);
+      if (group && (group.equipmentName || group.name)) return group.equipmentName || group.name;
+    } catch (err) {
+      console.error('[bookings] equipment groups unavailable:', err.message);
     }
     return given || key;
   }

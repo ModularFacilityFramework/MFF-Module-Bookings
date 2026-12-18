@@ -11,8 +11,7 @@ module.exports = function register(coreApi) {
   const moduleApi = { ...coreApi, pool: createModulePool(coreApi) };
   const router = express.Router();
   router.use(buildBookingRouter(moduleApi));
-  // Core before 0.1.379 has no daily report.
-  if (coreApi.registerDailyReport) coreApi.registerDailyReport(dailyReport(moduleApi.pool), { area: 'people' });
+  coreApi.registerDailyReport(dailyReport(moduleApi.pool), { area: 'people' });
   return {
     router,
     moduleId: manifest.id,
