@@ -1,5 +1,5 @@
-// The component registered in frontend/index.js: the sub-tabs, the booking form
-// and every change to a booking. Core shows this page only to users its Access
+// The component registered in frontend/index.js: core's project picker, the
+// sub-tabs, the booking form and every change to a booking. Core shows this page only to users its Access
 // page lets in.
 import React, { useEffect, useState } from 'react';
 import BookingForm from './BookingForm';
@@ -15,13 +15,19 @@ const TABS = [
 
 function Dashboard({ coreApi }) {
   const { api, usePageState, useModuleAccess, naturalCompare, dates } = coreApi;
+  const { ProjectTabs } = coreApi.ui;
   const access = useModuleAccess('bookings');
   const canWrite = access.canWrite('calendar');
   const [tab, setTab] = usePageState('bookings.calendar.tab', 'week', TABS.map(t => t.key));
   const [draft, setDraft] = usePageState('bookings.form', null);
-  // The projects this person may book for, and the one used last.
+  // The project chosen in core's picker at the top, and whether My bookings
+  // shows all of the person's projects.
+  const [picked, setPicked] = useState(null);
+  const [allProjects, setAllProjects] = usePageState('bookings.allProjects', true);
+  // The one used last, for when no project is chosen at the top.
   const [lastProject, setLastProject] = usePageState('bookings.lastProject', null);
   const [source, setSource] = useState(null);
+  // The projects this person may book for.
   const [projects, setProjects] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [formError, setFormError] = useState('');
@@ -40,8 +46,11 @@ function Dashboard({ coreApi }) {
 
   const equipment = [...source.equipment].sort((a, b) => naturalCompare(a.name, b.name));
 
-  // With one project it is that one; otherwise the one used last, if still allowed.
+  // The project chosen at the top, if the person may book for it; with one
+  // project that one; otherwise the one used last, if still allowed.
   function defaultProject() {
+    const chosen = picked && picked.available ? picked.projectId : null;
+    if (chosen && projects.some(p => p.id === chosen)) return chosen;
     if (projects.length === 1) return projects[0].id;
     return projects.some(p => p.id === lastProject) ? lastProject : null;
   }
@@ -123,7 +132,10 @@ function Dashboard({ coreApi }) {
   // A saved form is dropped from view once its equipment can no longer be booked.
   const showForm = draft && canWrite && equipment.some(e => e.key === draft.equipmentKey && e.bookingNeeded);
 
+  const myProject = !allProjects && picked && picked.available ? picked.projectId : null;
+
   return (
+    <ProjectTabs rememberAs="bookings.main" moduleId="bookings" onChange={(id, selection) => setPicked(selection)}>
     <div>
       <div className="mff-tabs mff-subtabs" role="tablist">
         {TABS.map(t => (
@@ -132,6 +144,11 @@ function Dashboard({ coreApi }) {
           </button>
         ))}
       </div>
+      {tab === 'my-bookings' && picked && picked.available && (
+        <label className="mff-field">
+          <input type="checkbox" checked={allProjects} onChange={event => setAllProjects(event.target.checked)} /> All my projects
+        </label>
+      )}
       {notice && <p className="mff-error">{notice}</p>}
       {showForm && (
         <BookingForm
@@ -153,6 +170,7 @@ function Dashboard({ coreApi }) {
           coreApi={coreApi}
           version={version}
           canWrite={canWrite}
+          projectId={myProject}
           onOpen={open}
           onCancelBooking={booking => cancelBooking(booking.id, setNotice)}
         />
@@ -170,6 +188,7 @@ function Dashboard({ coreApi }) {
         />
       ))}
     </div>
+    </ProjectTabs>
   );
 }
 

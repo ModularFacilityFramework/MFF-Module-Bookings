@@ -1,7 +1,7 @@
 {
   "id": "bookings",
   "label": "Bookings",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "tablePrefix": "bookings_",
   "mountPath": "/bookings",
   "backendEntry": "backend/index.js",

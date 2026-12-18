@@ -324,11 +324,12 @@ module.exports = function buildRouter(coreApi) {
   });
 
   route('get', '/bookings/mine', async (req, source) => {
+    const projectId = positiveId(req.query.projectId);
     const rows = await withConnection(conn => conn.query(
       `SELECT ${COLUMNS} FROM bookings_bookings
-       WHERE user_id = ? AND kind = 'booking' AND cancelled_at IS NULL
+       WHERE user_id = ? AND kind = 'booking' AND cancelled_at IS NULL${projectId ? ' AND project_id = ?' : ''}
        ORDER BY bookings_bookings.starts_at`,
-      [req.user.id]
+      projectId ? [req.user.id, projectId] : [req.user.id]
     ));
     return { body: await present(rows, req.user, source) };
   });

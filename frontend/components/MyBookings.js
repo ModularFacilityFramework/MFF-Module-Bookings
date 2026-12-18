@@ -45,17 +45,17 @@ function BookingTable({ coreApi, table, search, actions }) {
   );
 }
 
-function MyBookings({ coreApi, version, canWrite, onOpen, onCancelBooking }) {
+function MyBookings({ coreApi, version, canWrite, projectId, onOpen, onCancelBooking }) {
   const { api, useSortedRows, useSearchedRows, ui } = coreApi;
   const { HelpIcon } = ui;
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/bookings/bookings/mine')
+    api.get('/bookings/bookings/mine', { params: projectId ? { projectId } : {} })
       .then(res => { setBookings(res.data); setError(''); })
       .catch(err => setError(errorText(err)));
-  }, [api, version]);
+  }, [api, version, projectId]);
 
   const { coming, past } = comingAndPast(bookings || [], new Date());
   const comingSearch = useSearchedRows(coming, { rememberAs: 'bookings.mine.coming' });
