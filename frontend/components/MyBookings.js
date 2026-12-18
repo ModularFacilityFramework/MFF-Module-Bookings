@@ -10,11 +10,13 @@ const HEADINGS = [
   ['project', 'Project']
 ];
 
-function BookingTable({ coreApi, table, actions }) {
+function BookingTable({ coreApi, table, search, actions }) {
   const { formatDateTime } = coreApi.dates;
-  const { SortHeader } = coreApi.ui;
+  const { SortHeader, SearchBox } = coreApi.ui;
 
   return (
+    <div>
+      <SearchBox search={search} placeholder="Search bookings" />
     <div className="mff-table-wrap">
       <table className="mff-table">
       <thead>
@@ -39,11 +41,12 @@ function BookingTable({ coreApi, table, actions }) {
       </tbody>
       </table>
     </div>
+    </div>
   );
 }
 
 function MyBookings({ coreApi, version, canWrite, onOpen, onCancelBooking }) {
-  const { api, useSortedRows, ui } = coreApi;
+  const { api, useSortedRows, useSearchedRows, ui } = coreApi;
   const { HelpIcon } = ui;
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState('');
@@ -55,9 +58,11 @@ function MyBookings({ coreApi, version, canWrite, onOpen, onCancelBooking }) {
   }, [api, version]);
 
   const { coming, past } = comingAndPast(bookings || [], new Date());
-  const comingTable = useSortedRows(coming, bookingColumns,
+  const comingSearch = useSearchedRows(coming, { rememberAs: 'bookings.mine.coming' });
+  const pastSearch = useSearchedRows(past, { rememberAs: 'bookings.mine.past' });
+  const comingTable = useSortedRows(comingSearch.rows, bookingColumns,
     { rememberAs: 'bookings.mine.coming', defaultSort: { column: 'start', direction: 'asc' } });
-  const pastTable = useSortedRows(past, bookingColumns,
+  const pastTable = useSortedRows(pastSearch.rows, bookingColumns,
     { rememberAs: 'bookings.mine.past', defaultSort: { column: 'start', direction: 'desc' } });
 
   if (error) return <p className="mff-error">{error}</p>;
@@ -70,6 +75,7 @@ function MyBookings({ coreApi, version, canWrite, onOpen, onCancelBooking }) {
         <BookingTable
           coreApi={coreApi}
           table={comingTable}
+          search={comingSearch}
           actions={canWrite ? booking => (
             <span className="mff-toolbar">
               <button type="button" className="mff-btn mff-btn-small" onClick={() => onOpen(booking)}>Change</button>
@@ -79,7 +85,7 @@ function MyBookings({ coreApi, version, canWrite, onOpen, onCancelBooking }) {
         />
       )}
       <h3>Past</h3>
-      {past.length === 0 ? <p className="mff-empty">No past bookings.</p> : <BookingTable coreApi={coreApi} table={pastTable} />}
+      {past.length === 0 ? <p className="mff-empty">No past bookings.</p> : <BookingTable coreApi={coreApi} table={pastTable} search={pastSearch} />}
     </div>
   );
 }
