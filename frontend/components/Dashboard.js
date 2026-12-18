@@ -3,6 +3,7 @@
 // page lets in.
 import React, { useEffect, useState } from 'react';
 import BookingForm from './BookingForm';
+import AffectedBookings from './AffectedBookings';
 import CalendarView from './CalendarView';
 import MyBookings from './MyBookings';
 import { errorText } from '../calendar';
@@ -11,7 +12,8 @@ import styles from '../styles/Bookings.module.css';
 const TABS = [
   { key: 'week', label: 'Week' },
   { key: 'day', label: 'Day' },
-  { key: 'my-bookings', label: 'My bookings' }
+  { key: 'my-bookings', label: 'My bookings' },
+  { key: 'affected', label: 'Affected bookings' }
 ];
 
 function Dashboard({ coreApi }) {
@@ -37,6 +39,9 @@ function Dashboard({ coreApi }) {
   if (!source) return <p className={styles.empty}>Loading...</p>;
 
   const equipment = [...source.equipment].sort((a, b) => naturalCompare(a.name, b.name));
+  // Staff only; a saved choice that is no longer there falls back to the week.
+  const tabs = source.isManager ? TABS : TABS.filter(t => t.key !== 'affected');
+  const shown = tabs.some(t => t.key === tab) ? tab : 'week';
 
   function open(booking) {
     setFormError('');
@@ -119,8 +124,8 @@ function Dashboard({ coreApi }) {
   return (
     <div>
       <div className={styles.tabs}>
-        {TABS.map(t => (
-          <button key={t.key} type="button" className={t.key === tab ? styles.activeTab : styles.tab} onClick={() => setTab(t.key)}>
+        {tabs.map(t => (
+          <button key={t.key} type="button" className={t.key === shown ? styles.activeTab : styles.tab} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}
@@ -140,7 +145,8 @@ function Dashboard({ coreApi }) {
           onClose={() => setDraft(null)}
         />
       )}
-      {tab === 'my-bookings' && (
+      {shown === 'affected' && <AffectedBookings coreApi={coreApi} version={version} onOpen={open} />}
+      {shown === 'my-bookings' && (
         <MyBookings
           coreApi={coreApi}
           version={version}
@@ -149,10 +155,10 @@ function Dashboard({ coreApi }) {
           onCancelBooking={booking => cancelBooking(booking.id, setNotice)}
         />
       )}
-      {tab !== 'my-bookings' && (empty ? <p className={styles.empty}>{empty}</p> : (
+      {(shown === 'week' || shown === 'day') && (empty ? <p className={styles.empty}>{empty}</p> : (
         <CalendarView
           coreApi={coreApi}
-          mode={tab}
+          mode={shown}
           equipment={equipment}
           version={version}
           canWrite={canWrite}

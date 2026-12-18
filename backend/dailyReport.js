@@ -9,7 +9,7 @@ module.exports = function dailyReport(pool) {
     try {
       const [row] = await conn.query(
         `SELECT COUNT(*) AS bookings FROM bookings_bookings
-         WHERE cancelled_at IS NULL AND starts_at < ? AND ends_at > ?`,
+         WHERE kind = 'booking' AND cancelled_at IS NULL AND starts_at < ? AND ends_at > ?`,
         [sql(to), sql(from)]
       );
       count = Number(row.bookings);

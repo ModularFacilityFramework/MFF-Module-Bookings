@@ -125,40 +125,52 @@ function CalendarGrid({ coreApi, columns, bookings, canWrite, onCreate, onMove, 
         {columns.map(column => (
           <div key={column.id} className={styles.column}>
             <div className={styles.columnHead} title={column.title}>{column.title}</div>
-            {column.equipment.bookingNeeded ? (
-              <div
-                className={takesBookings(column) ? styles.body : styles.bodyReadOnly}
-                style={{ height: 24 * HOUR_PIXELS, backgroundSize: `100% ${HOUR_PIXELS}px` }}
-                data-column={column.id}
-                ref={element => { bodies.current[column.id] = element; }}
-                onPointerDown={event => startNew(event, column)}
-              >
-                {bookings.filter(b => b.equipmentKey === column.equipment.key).map(booking => {
-                  const segment = segmentOn(booking, column.day);
-                  if (!segment) return null;
-                  const when = `${formatDateTime(booking.startsAt)} – ${formatDateTime(booking.endsAt)}`;
+            <div
+              className={takesBookings(column) ? styles.body : styles.bodyReadOnly}
+              style={{ height: 24 * HOUR_PIXELS, backgroundSize: `100% ${HOUR_PIXELS}px` }}
+              data-column={column.id}
+              ref={element => { bodies.current[column.id] = element; }}
+              onPointerDown={event => startNew(event, column)}
+            >
+              {!column.equipment.bookingNeeded && <div className={styles.noBooking}>No booking needed</div>}
+              {bookings.filter(b => b.equipmentKey === column.equipment.key).map(booking => {
+                const segment = segmentOn(booking, column.day);
+                if (!segment) return null;
+                const when = `${formatDateTime(booking.startsAt)} – ${formatDateTime(booking.endsAt)}`;
+                const place = { top: percent(segment.from), height: percent(segment.to - segment.from) };
+                if (booking.kind === 'unavailable') {
                   return (
                     <div
                       key={booking.id}
-                      className={booking.mine ? styles.mine : styles.booked}
-                      style={{ top: percent(segment.from), height: percent(segment.to - segment.from) }}
+                      className={styles.unavailable}
+                      style={place}
                       title={[booking.userName, when, booking.note].filter(Boolean).join('\n')}
-                      role={booking.canChange ? 'button' : undefined}
-                      tabIndex={booking.canChange ? 0 : undefined}
-                      onPointerDown={event => startMove(event, column, booking)}
-                      onClick={event => click(event, column, booking)}
-                      onKeyDown={event => { if (event.key === 'Enter' && booking.canChange) onOpen(booking); }}
+                      onPointerDown={event => event.stopPropagation()}
                     >
                       <strong>{booking.userName}</strong>
                       {booking.note && <div>{booking.note}</div>}
                     </div>
                   );
-                })}
-                {ghost(column)}
-              </div>
-            ) : (
-              <div className={styles.noBooking} style={{ height: 24 * HOUR_PIXELS }}>No booking needed</div>
-            )}
+                }
+                return (
+                  <div
+                    key={booking.id}
+                    className={booking.mine ? styles.mine : styles.booked}
+                    style={place}
+                    title={[booking.userName, when, booking.note].filter(Boolean).join('\n')}
+                    role={booking.canChange ? 'button' : undefined}
+                    tabIndex={booking.canChange ? 0 : undefined}
+                    onPointerDown={event => startMove(event, column, booking)}
+                    onClick={event => click(event, column, booking)}
+                    onKeyDown={event => { if (event.key === 'Enter' && booking.canChange) onOpen(booking); }}
+                  >
+                    <strong>{booking.userName}</strong>
+                    {booking.note && <div>{booking.note}</div>}
+                  </div>
+                );
+              })}
+              {ghost(column)}
+            </div>
           </div>
         ))}
       </div>

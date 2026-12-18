@@ -62,20 +62,16 @@ function CalendarView({ coreApi, mode, equipment, version, canWrite, onCreate, o
         <HelpIcon module="bookings" page={mode} />
       </div>
       {error && <p className={styles.error}>{error}</p>}
-      {week && !chosen.bookingNeeded ? (
-        <p className={styles.empty}>No booking needed</p>
-      ) : (
-        <CalendarGrid
-          key={mode}
-          coreApi={coreApi}
-          columns={columns}
-          bookings={bookings}
-          canWrite={canWrite}
-          onCreate={onCreate}
-          onMove={onMove}
-          onOpen={onOpen}
-        />
-      )}
+      <CalendarGrid
+        key={mode}
+        coreApi={coreApi}
+        columns={columns}
+        bookings={bookings}
+        canWrite={canWrite}
+        onCreate={onCreate}
+        onMove={onMove}
+        onOpen={onOpen}
+      />
     </div>
   );
 }

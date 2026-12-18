@@ -9,11 +9,15 @@
 
 -- A booking of one piece of equipment. Times are UTC. The two names are kept for
 -- history: an account or a piece of equipment may later be deleted. A cancelled
--- booking keeps its row.
+-- booking keeps its row. kind 'unavailable' is a period when staff made the
+-- equipment unavailable (reason: Maintenance, Training, ...); user_id is then
+-- the member of staff who made it.
 CREATE TABLE IF NOT EXISTS bookings_bookings (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   equipment_key VARCHAR(64) NOT NULL,
   equipment_name VARCHAR(255) NOT NULL,
+  kind VARCHAR(16) NOT NULL DEFAULT 'booking',
+  reason VARCHAR(32) NULL,
   user_id BIGINT NOT NULL,
   user_name VARCHAR(255) NOT NULL,
   created_by BIGINT NOT NULL,

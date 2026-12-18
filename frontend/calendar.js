@@ -62,6 +62,15 @@ export const bookingColumns = {
   project: booking => booking.projectLabel
 };
 
+// Columns of the staff table of bookings that an unavailable period covers.
+export const affectedColumns = {
+  equipment: booking => booking.equipmentName,
+  person: booking => booking.userName,
+  start: { value: booking => booking.startsAt, type: 'date' },
+  end: { value: booking => booking.endsAt, type: 'date' },
+  note: booking => booking.note
+};
+
 export const comingAndPast = (bookings, now) => ({
   coming: bookings.filter(b => new Date(b.endsAt) > now),
   past: bookings.filter(b => new Date(b.endsAt) <= now)
